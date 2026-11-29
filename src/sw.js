@@ -204,12 +204,9 @@ browser.runtime.onMessage.addListener((/** @type {YTLCFMessage.Request.Any} */ m
 				break;
 			}
 			case 'pip': {
-				events.getNonce(tabId)
-				.then(nonce => {
-					const func = initPip;
-					const args = [ loggingPath, nonce, msg.details ];
-					return browser.scripting.executeScript({ target, func, args, world: 'MAIN' });
-				})
+				const func = initPip;
+				const args = [ loggingPath, msg.details ];
+				browser.scripting.executeScript({ target, func, args, world: 'MAIN' })
 				.then(respond, respondInjectionError);
 				break;
 			}
