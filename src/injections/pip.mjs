@@ -29,8 +29,8 @@ export default function (loggingPath, params) {
 
 		/**
 		 * @typedef MoviePlayer
-		 * @prop {(width: number, height: number) => void} [setSize]
-		 * @prop {() => void} [wakeUpControls]
+		 * @prop {(width: number, height: number) => void} setSize
+		 * @prop {() => void} wakeUpControls
 		 */
 
 		/**
@@ -41,7 +41,7 @@ export default function (loggingPath, params) {
 		async function openPip(container) {
 			const parent = container.parentElement;
 			if (!parent) throw new Error('No parent element.');
-			/** @type {?(HTMLElement & MoviePlayer)} */
+			/** @type {?(HTMLElement & Partial<MoviePlayer>)} */
 			const player = container.querySelector('#movie_player');
 			if (!player) throw new Error('No movie player element.');
 
@@ -150,13 +150,9 @@ export default function (loggingPath, params) {
 		}
 
 		/**
-		 * @typedef {typeof import("../modules/logging.mjs").logger} Logger
-		 */
-
-		/**
 		 * @param {Document} pipDoc
 		 * @param {Element} containerEl
-		 * @param {Logger} logger
+		 * @param {typeof import("../modules/logging.mjs").logger} logger
 		 */
 		function buildPipDocument(pipDoc, containerEl, logger) {
 			const rootAttrs = pipDoc.documentElement.attributes;
