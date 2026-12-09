@@ -4,7 +4,9 @@
 
 - Type check: `deno check` (no arguments; it covers the whole project)
   - Do NOT run it per file (e.g. `deno check src/modules/main.mjs`). The global declarations in `types/*.d.ts` (such as `browser`) are not loaded that way, which reports a large number of nonexistent type errors.
-- Tests: `deno task test` (= `deno test --allow-read test/`)
+- Tests: `deno task test` (= `deno test --allow-read --allow-env=WS_NO_BUFFER_UTIL,WS_NO_UTF_8_VALIDATE test/`)
+  - Those two variables are the whole env the tests need: happy-dom pulls in `ws`, which reads them at module load. Keep the list explicit rather than widening it to `--allow-env`
+  - happy-dom also pulls `@types/node` into the whole type graph, so a bare `setTimeout`/`setInterval` there returns Node's `Timeout` instead of a DOM timer id. Modules that store a timer id take it through `self.`
 - Lint: `deno lint`
 
 ## Language & code style
@@ -23,9 +25,9 @@
 
 ## i18n
 
-- Locale files are `src/_locales/<locale>/messages.json`. Currently shipped: `en`, `ja`, `ko`, `th`, `vi`, `zh_CN`, `zh_TW`, `id`; this list is defined as `LOCALES` in `test/locales.test.js`, so a new locale following the WebExtensions `_locales` scheme must be added to that array
+- Locale files are `src/_locales/<locale>/messages.json`. Currently shipped: `en`, `ja`, `ko`, `th`, `vi`, `zh_CN`, `zh_TW`, `id`; this list is defined as `LOCALES` in `test/locales.test.ts`, so a new locale following the WebExtensions `_locales` scheme must be added to that array
 - `default_locale` in both manifests is `en`, so the `en` file is mandatory and is the reference for the key set; a new locale directory is a valid standalone contribution as long as every key it declares also exists in `en`
-- Message keys must always be added symmetrically to every locale file. `test/locales.test.js` enforces: the same key count and no missing keys against `en`, string-typed values, identical counts of `$1` placeholders, and non-empty `manifestName` / `manifestDescription` (the values referenced as `__MSG_manifestName__` / `__MSG_manifestDescription__` in both manifests)
+- Message keys must always be added symmetrically to every locale file. `test/locales.test.ts` enforces: the same key count and no missing keys against `en`, string-typed values, identical counts of `$1` placeholders, and non-empty `manifestName` / `manifestDescription` (the values referenced as `__MSG_manifestName__` / `__MSG_manifestDescription__` in both manifests)
 - `ja` (not `en`) is the reference for the value-based checks (string type, `$1` counts), because some `en` values are intentionally empty
 - Line breaks inside a message value are not compared across locales: JSON parsing turns `\n` into a real newline, so a literal-`\n` comparison would always count 0 and give no signal
 - An empty `"message": ""` is allowed when the surrounding labels read as a full sentence; only a missing entry is an error
@@ -39,9 +41,11 @@
 
 ## Tests
 
-- Cover config-migration changes with the existing pattern in `test/store.test.js` (`store.migrate({ others: {...} })` → assert each field individually)
-- Verify startup / fetching-mode logic (`src/modules/main.mjs` / `chat_controller.mjs`) with the source-loading fixture in `test/dependent_startup.test.js`. When a new YouTube API field is used in a decision, add its real value to the fixture's `playerResponse.videoDetails` (e.g. `latencyClass: "MDE_STREAM_OPTIMIZATIONS_RENDERER_LATENCY_ULTRA_LOW"`) so regressions are detected
+- Cover config-migration changes with the existing pattern in `test/store.test.ts` (`store.migrate({ others: {...} })` → assert each field individually)
+- Verify startup / fetching-mode logic (`src/modules/main.mjs` / `chat_controller.mjs`) with the source-loading fixture in `test/dependent_startup.test.ts`. When a new YouTube API field is used in a decision, add its real value to the fixture's `playerResponse.videoDetails` (e.g. `latencyClass: "MDE_STREAM_OPTIMIZATIONS_RENDERER_LATENCY_ULTRA_LOW"`) so regressions are detected
+- DOM fixtures use happy-dom through `test/_window.ts` (`createWindow`, `settle`), not hand-written element stubs. `createWindow()` returns a disposable window: bind it with `using` in the `Deno.test()` body (or make the fixture itself disposable and bind the fixture instead) so a window's pending timers and observers are aborted when the test body ends. `Deno.TestContext` has no after/final hook, so a window-scoped `using` binding is the whole cleanup; a wrapper around `Deno.test()` tracking windows in module state is a step backwards
+- happy-dom does no layout, so rendered geometry never comes from the DOM itself: the layer, the layout and the settings panel read it through the `DOMMeasurer` interface in `src/modules/dom_measurer.mjs`, whose live-document implementation is the `DOMMeasurer` value. A fixture models that interface instead of defining `clientWidth` / `getBoundingClientRect` on nodes, and hands it as the last constructor argument of `LiveChatLayoutCache`.
 
 ## Commits
 
-- Subject line: 50 characters or fewer, imperative mood, no trailing punctuation. Use a body only when it is necessary and useful
+- Subject line: 50 characters or fewer, imperative mood, no trailing punctuation. Use a body only when it is necessary and useful.

@@ -8,6 +8,7 @@ import { LiveChatPanel, WrapStyleDefinitions } from './chat_panel.mjs';
 import { LiveChatContextMenu } from './chat_contextmenu.mjs';
 import { LiveChatItemFactory, EmojiModeEnum, renderChatItem, updateMutedWordsList, updateTlExclusionList } from './chat_message.mjs';
 import { LiveChatLayoutCache, layoutChatItem } from './chat_layout.mjs';
+import { DOMMeasurer } from './dom_measurer.mjs';
 
 export const SimultaneousModeEnum = Object.freeze({
 	ALL: 0,
@@ -327,7 +328,7 @@ export class LiveChatController {
 			}
 		}
 
-		const rect = le.getBoundingClientRect();
+		const rect = DOMMeasurer.rect(le);
 		if (/** @type {HTMLInputElement} */ (ctrls.speed).checked) {
 			/** @type {HTMLInputElement} */ (ctrls.px_per_sec).valueAsNumber = s.others.px_per_sec;
 		} else if (rect.width > 0) {
@@ -383,7 +384,7 @@ export class LiveChatController {
 				if (part.strokeColor) le.style.setProperty(strokeProp, part.strokeColor);
 				else le.style.removeProperty(strokeProp);
 
-				const computed = getComputedStyle(le);
+				const computed = DOMMeasurer.style(le);
 				const fillPicker = /** @type {?HTMLInputElement} */ (cb.parentElement?.nextElementSibling);
 				if (fillPicker) fillPicker.value = part.color || computed.getPropertyValue(fillProp) || '#ffffff';
 				const strokePicker = /** @type {?HTMLInputElement} */ (fillPicker?.nextElementSibling);
@@ -772,10 +773,11 @@ export class LiveChatController {
 	 * @param {HTMLElement} item message element
 	 */
 	updateCurrentItem(item) {
-		const lw = this.layer.element.clientWidth;
-		const isLong = item.clientWidth >= lw * (Number.parseInt(s.styles.max_width, 10) / 100 || 1);
+		const lw = DOMMeasurer.box(this.layer.element).width;
+		const elBox = DOMMeasurer.box(item);
+		const isLong = elBox.width >= lw * (Number.parseInt(s.styles.max_width, 10) / 100 || 1);
 		item.classList[isLong ? 'add' : 'remove']('wrap');
-		item.style.setProperty('--yt-lcf-translate-x', `-${lw + item.clientWidth}px`);
+		item.style.setProperty('--yt-lcf-translate-x', `-${lw + DOMMeasurer.box(item).width}px`);
 	}
 
 	/**

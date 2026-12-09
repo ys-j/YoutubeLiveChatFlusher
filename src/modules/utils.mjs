@@ -1,6 +1,6 @@
 /**
  * Gets string from a message object.
- * @param { LiveChat.Runs | LiveChat.SimpleText | LiveChat.RichTextContent | undefined } message message object: Runs or SimpleText
+ * @param { LiveChat.Runs | LiveChat.SimpleText | LiveChat.RichTextContent | null | undefined } message message object: Runs or SimpleText
  * @returns {string} message string
  */
 export function getText(message) {
@@ -115,14 +115,29 @@ export function sleep(ms, { signal } = {}) {
 		resolve();
 		return promise;
 	}
-	/** @type {number | undefined} */
-	let timer = undefined;
+	// Timers are taken through `self.` so they stay the DOM ones. The test graph pulls
+	// `@types/node` in through happy-dom, where a bare `setTimeout` returns Node's
+	// `Timeout` and no longer assigns to a DOM timer id.
+	let timer = 0;
 	const onDone = () => {
-		clearTimeout(timer);
+		if (timer) self.clearTimeout(timer);
 		signal?.removeEventListener('abort', onDone);
 		resolve();
 	};
-	if (ms > 0 && Number.isFinite(ms)) timer = setTimeout(onDone, ms);
+	if (ms > 0 && Number.isFinite(ms)) timer = self.setTimeout(onDone, ms);
 	signal?.addEventListener('abort', onDone, { once: true });
 	return promise;
+}
+
+/**
+ * @template {Record<string, number>} T
+ * @param {T} lower
+ * @param {T} target
+ * @param {T} upper
+ */
+export function clamp(lower, target, upper) {
+	const entries = Object.entries(target).map(([k, v]) => {
+		return /** @type {const} */ ([k, Math.max(lower[k], Math.min(v, upper[k]))])
+	});
+	return /** @type {T} */ (Object.fromEntries(entries));
 }

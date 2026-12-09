@@ -1,4 +1,4 @@
-import './_globals.js';
+import './_globals.ts';
 
 import { assertEquals } from '@std/assert';
 import { store } from '../src/modules/store.mjs';
