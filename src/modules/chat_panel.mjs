@@ -1,8 +1,9 @@
 import { store as s } from './store.mjs';
-import { toPascalCase } from './utils.mjs';
+import { clamp, toPascalCase } from './utils.mjs';
 import { isNotPip, loadTemplateDocument } from './dom_utils.mjs';
 
 import { EmojiModeEnum, MutedWordModeEnum, updateMutedWordsList } from './chat_message.mjs';
+import { DOMMeasurer } from './dom_measurer.mjs';
 
 /**
  * @typedef WrapStyleDefItem
@@ -48,32 +49,36 @@ export class LiveChatPanel {
 		this.element.setAttribute('data-layer', '4');
 		this.hide();
 
-		const c = { x: 10, y: 10 };
-		/** @type {(val: number, min: number, max: number) => number} */
-		const clamp = (val, min, max) => Math.max(min, Math.min(val, max));
-		/** @type {(e: MouseEvent) => void} */
-		const onmousemove = e => {
-			const le = this.#controller.layer.element;
-			if (!le || !isNotPip()) return;
-			const x = clamp(this.element.offsetLeft + e.clientX - c.x, 10, le.clientWidth - this.element.clientWidth - 10);
-			const y = clamp(this.element.offsetTop + e.clientY - c.y, 10, le.clientHeight - this.element.clientHeight - 10);
-			this.move(x, y);
-			c.x = e.clientX;
-			c.y = e.clientY;
-		};
-		const onmouseup = () => {
-			self.removeEventListener('mousemove', onmousemove);
-			self.removeEventListener('mouseup', onmouseup);
-			top?.removeEventListener('mouseup', onmouseup);
-		};
+		let [cx, cy] = [10, 10];
+
 		this.element.addEventListener('mousedown', e => {
 			const tagName = /** @type {HTMLElement} */ (e.target)?.tagName;
 			if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tagName)) return;
-			c.x = e.clientX;
-			c.y = e.clientY;
-			self.addEventListener('mousemove', onmousemove, { passive: true });
-			self.addEventListener('mouseup', onmouseup, { passive: true });
-			top?.addEventListener('mouseup', onmouseup, { passive: true });
+			[cx, cy] = [e.clientX, e.clientY];
+
+			const aborter = new AbortController();
+			const signal = aborter.signal;
+			self.addEventListener('mousemove', e => {
+				if (!isNotPip()) return;
+				const { clientX: x, clientY: y } = e;
+				const layerBox = DOMMeasurer.box(this.#controller.layer.element);
+				const panelBox = DOMMeasurer.box(this.element);
+				const offset = DOMMeasurer.offset(this.element);
+				const clamped = clamp({
+					x: 10,
+					y: 10,
+				}, {
+					x: offset.x + x - cx,
+					y: offset.y + y - cy,
+				}, {
+					x: layerBox.width - panelBox.width - 10,
+					y: layerBox.height - panelBox.height - 10,
+				});
+				this.move(clamped.x, clamped.y);
+				[cx, cy] = [x, y];
+			}, { passive: true, signal });
+			self.addEventListener('mouseup', () => aborter.abort(), { passive: true, signal });
+			top?.addEventListener('mouseup', () => aborter.abort(), { passive: true, signal });
 		}, { passive: true });
 		this.element.addEventListener('keyup', e => {
 			e.stopPropagation();
@@ -270,41 +275,18 @@ export class LiveChatPanel {
 			le.classList.add('resize-mode');
 			le.focus();
 
-			const c = { x: le.clientLeft || 0, y: le.clientTop || 0 };
-			/** @type {(val: number, min: number, max: number) => number} */
-			const clamp = (val, min, max) => Math.max(min, Math.min(val, max));
-			/** @type {(e: MouseEvent) => void} */
-			const onmousemove = e => {
-				if (!isNotPip() || !vc) return;
-				const x = clamp(le.offsetLeft + e.clientX - c.x, 0, vc.clientWidth - le.clientWidth);
-				const y = clamp(le.offsetTop + e.clientY - c.y, 0, vc.clientHeight - le.clientHeight);
-				this.#controller.layer.move(x, y);
-				c.x = e.clientX;
-				c.y = e.clientY;
-			};
-			/** @type {(e: MouseEvent) => void} */
-			const onmouseup = () => {
-				self.removeEventListener('mousemove', onmousemove);
-				self.removeEventListener('mouseup', onmouseup);
-				top?.removeEventListener('mouseup', onmouseup);
-			};
-			/** @type {(e: MouseEvent) => void} */
-			const onmousedown = e => {
-				if (e.clientX > le.clientWidth - 64 && e.clientY > le.clientHeight - 64) return;
-				c.x = e.clientX;
-				c.y = e.clientY;
-				self.addEventListener('mousemove', onmousemove, { passive: true });
-				self.addEventListener('mouseup', onmouseup, { passive: true });
-			};
+			/** @type {ReturnType<typeof DOMMeasurer.box>} */
+			let playerBox;
+			/** @type {ReturnType<typeof DOMMeasurer.box>} */
+			let layerBox;
+			let [cx, cy] = [0, 0];
 
-			/** @type { (e: MouseEvent) => void } */
-			const stopPropagation = e => e.stopPropagation();
-			/** @type {(e: KeyboardEvent) => void} */
-			const onkeydown = e => {
+			const aborter = new AbortController();
+			const signal = aborter.signal;
+			self.addEventListener('keydown', e => {
 				if (!['Enter', 'Escape'].includes(e.key)) return;
 				le.classList.remove('resize-mode');
-				document.removeEventListener('click', stopPropagation, { capture: true });
-				self.removeEventListener('keydown', onkeydown);
+				aborter.abort();
 				const input = /** @type {HTMLInputElement | undefined} */ (this.#controller.panel.form?.elements.layer_css);
 				const value = input?.value;
 				const styleMap = new Map(value ? value.split(/;\s*/).map(entry => {
@@ -312,12 +294,15 @@ export class LiveChatPanel {
 					return [prop.toLowerCase(), val];
 				}) : undefined);
 				if (e.key === 'Enter') {
+					playerBox = DOMMeasurer.box(vc);
+					layerBox = DOMMeasurer.box(le);
+					const layerOffset = DOMMeasurer.offset(le);
 					const defaults = { left: 0, top: 0, width: 100, height: 100 };
 					const percents = {
-						left: ((le.offsetLeft - vc.clientLeft) / vc.clientWidth) * 100,
-						top: ((le.offsetTop - vc.clientTop) / vc.clientHeight) * 100,
-						width: (le.clientWidth / vc.clientWidth) * 100,
-						height: (le.clientHeight / vc.clientHeight) * 100,
+						left: ((layerOffset.x - playerBox.x) / playerBox.width) * 100,
+						top: ((layerOffset.y - playerBox.y) / playerBox.height) * 100,
+						width: (layerBox.width / playerBox.width) * 100,
+						height: (layerBox.height / playerBox.height) * 100,
 					};
 					for (const [prop, val] of Object.entries(percents)) {
 						if (val === defaults[prop]) {
@@ -332,7 +317,6 @@ export class LiveChatPanel {
 						input.value = newValue ? newValue + ';' : '';
 						this.#controller.panel.updateStorage(input);
 					}
-					le.removeEventListener('mousedown', onmousedown);
 				} else {
 					le.style.left = styleMap.get('left') || '';
 					le.style.top = styleMap.get('top') || '';
@@ -340,11 +324,41 @@ export class LiveChatPanel {
 					le.style.height = styleMap.get('height') || '';
 				}
 				le.blur();
-			}
+			}, { passive: true, signal });
 
-			self.addEventListener('keydown', onkeydown, { passive: true });
-			le.addEventListener('mousedown', onmousedown, { passive: true });
-			document.addEventListener('click', stopPropagation, { capture: true });
+			le.addEventListener('mousedown', e => {
+				playerBox = DOMMeasurer.box(vc);
+				layerBox = DOMMeasurer.box(le);
+				const { clientX: x, clientY: y } = e;
+				if (x > layerBox.width - 64 && y > layerBox.height - 64) return;
+				[cx, cy] = [x, y];
+				const aborter = new AbortController();
+				const signal = aborter.signal;
+				self.addEventListener('mousemove', e => {
+					if (!isNotPip() || !vc) return;
+					const { clientX: x, clientY: y } = e;
+					const offset = DOMMeasurer.offset(le);
+					const clamped = clamp({
+						x: 0,
+						y: 0,
+					}, {
+						x: offset.x + x - cx,
+						y: offset.y + y - cy,
+					}, {
+						x: playerBox.width - layerBox.width,
+						y: playerBox.height - layerBox.height,
+					});
+					this.#controller.layer.move(clamped.x, clamped.y);
+					[cx, cy] = [x, y];
+				}, { passive: true, signal });
+				self.addEventListener('mouseup', () => {
+					aborter.abort();
+				}, { passive: true, signal });
+			}, { passive: true, signal });
+
+			document.addEventListener('click', e => {
+				e.stopPropagation();
+			}, { capture: true, signal });
 		}, { passive: true });
 	}
 
@@ -356,65 +370,81 @@ export class LiveChatPanel {
 	 */
 	#readyUserCssHelper(button, dialog, clsBuilder, isDarkMode) {
 		button.className = clsBuilder('tonal', isDarkMode ? 'mono' : 'mono-inverse', 'size-xs');
-		if (dialog) {
-			button.after(dialog);
+		button.after(dialog);
 
-			/** @type {?HTMLFormElement} */
-			const form = dialog.querySelector('#ytlcf-form-user_css_helper');
+		/** @type {?HTMLFormElement} */
+		const form = dialog.querySelector('#ytlcf-form-user_css_helper');
+		const preview = {
+			buffer: '',
 			/** @type {?HTMLTextAreaElement} */
-			const preview = dialog.querySelector('#ytlcf-textarea-user_css_helper');
-			const pattern = /^UC[\w-]{22}$/;
+			element: dialog.querySelector('#ytlcf-textarea-user_css_helper'),
+			clear() {
+				this.buffer = '';
+				this.flush();
+			},
+			/** @param {string} str  */
+			write(str) {
+				this.buffer += str;
+			},
+			/** @param {string} str  */
+			writeln(str) {
+				this.write(str + '\n');
+			},
+			flush() {
+				if (this.element) this.element.value = this.buffer;
+				this.buffer = '';
+			},
+		};
+		const pattern = /^UC[\w-]{22}$/;
 
-			if (form && preview) {
-				form.addEventListener('change', () => {
-					let text = '';
-					const ctrls = form.elements;
-					const label = /** @type {HTMLInputElement} */ (ctrls.label).value;
-					if (label) text += `/* ${label} */\n`;
-					const textarea = /** @type {HTMLTextAreaElement} */ (ctrls.channel_id);
-					const lines = textarea.value.split('\n');
-					const ids = lines.filter(id => pattern.test(id));
-					if (ids.length > 0) {
-						text += ids.map(id => `div[data-author-id="${id}"]`).join(',\n') + ' {\n';
-						for (const input of /** @type {RadioNodeList} */ (ctrls.this_display_)) {
-							const c = /** @type {HTMLInputElement} */ (input).value;
-							const v = /** @type {HTMLInputElement} */ (input).checked ? 'inline' : 'none';
-							text += `  .${c} { display: ${v}; }\n`;
-						}
-						if (/** @type {HTMLInputElement} */ (ctrls.this_color_display_).checked) {
-							text += `  color: ${/** @type {HTMLInputElement} */ (ctrls.this_color_).value};\n`;
-						}
-						if (/** @type {HTMLInputElement} */ (ctrls.font_factor).valueAsNumber !== 1) {
-							text += `  font-size: ${/** @type {HTMLInputElement} */ (ctrls.font_factor).value}em;\n`;
-						}
-						text += '}';
-					}
-					const invalidLN = lines.map((id, i) => !id || pattern.test(id) ? -1 : i + 1).filter(v => v > 0);
-					const validityMsg = invalidLN.length > 0 ? browser.i18n.getMessage('validation_channelId', invalidLN.join(', ')) : '';
-					textarea.setCustomValidity(validityMsg);
-					preview.value = text;
-				}, { passive: true });
-				form.addEventListener('submit', () => {
-					const textarea = /** @type {HTMLTextAreaElement | undefined} */ (this.form?.elements.user_defined_css);
-					if (textarea) {
-						textarea.value += '\n' + preview.value;
-						this.updateStorage(textarea);
-					}
-					form.reset();
-					preview.value = '';
-				}, { passive: true });
+		form?.addEventListener('change', () => {
+			const ctrls = form.elements;
+			const label = /** @type {HTMLInputElement} */ (ctrls.label).value;
+			if (label) preview.writeln(`/* ${label} */`);
+			const textarea = /** @type {HTMLTextAreaElement} */ (ctrls.channel_id);
+			const lines = textarea.value.split('\n');
+			const ids = lines.filter(id => pattern.test(id));
+			if (ids.length > 0) {
+				preview.writeln(ids.map(id => `div[data-author-id="${id}"]`).join(',\n') + ' {');
+				for (const input of /** @type {RadioNodeList} */ (ctrls.this_display_)) {
+					const c = input.value;
+					const v = input.checked ? 'inline' : 'none';
+					preview.writeln(`  .${c} { display: ${v}; }`);
+				}
+				if (/** @type {HTMLInputElement} */ (ctrls.this_color_display_).checked) {
+					preview.writeln(`  color: ${/** @type {HTMLInputElement} */ (ctrls.this_color_).value};`);
+				}
+				if (/** @type {HTMLInputElement} */ (ctrls.font_factor).valueAsNumber !== 1) {
+					preview.writeln(`  font-size: ${/** @type {HTMLInputElement} */ (ctrls.font_factor).value}em;`);
+				}
+				preview.writeln('}');
 			}
-			const [confirmBtn, cancelBtn] = dialog.querySelectorAll('button');
-			confirmBtn.className = clsBuilder('filled', isDarkMode ? 'mono' : 'mono-inverse', 'size-s');
-			cancelBtn.className = clsBuilder('tonal', isDarkMode ? 'mono' : 'mono-inverse', 'size-s');
-			cancelBtn.addEventListener('click', () => {
-				dialog.close();
-			}, { passive: true });
+			const invalidLN = lines.map((id, i) => !id || pattern.test(id) ? -1 : i + 1).filter(v => v > 0);
+			const validityMsg = invalidLN.length > 0 ? browser.i18n.getMessage('validation_channelId', invalidLN.join(', ')) : '';
+			textarea.setCustomValidity(validityMsg);
+			preview.flush();
+		}, { passive: true });
 
-			button.addEventListener('click', () => {
-				dialog.showModal();
-			}, { passive: true });
-		}
+		form?.addEventListener('submit', () => {
+			const textarea = /** @type {HTMLTextAreaElement | undefined} */ (this.form?.elements.user_defined_css);
+			if (textarea && preview.element) {
+				textarea.value += '\n' + preview.element.value;
+				this.updateStorage(textarea);
+			}
+			form.reset();
+			preview.clear();
+		}, { passive: true });
+
+		const [confirmBtn, cancelBtn] = dialog.querySelectorAll('button');
+		confirmBtn.className = clsBuilder('filled', isDarkMode ? 'mono' : 'mono-inverse', 'size-s');
+		cancelBtn.className = clsBuilder('tonal', isDarkMode ? 'mono' : 'mono-inverse', 'size-s');
+		cancelBtn.addEventListener('click', () => {
+			dialog.close();
+		}, { passive: true });
+
+		button.addEventListener('click', () => {
+			dialog.showModal();
+		}, { passive: true });
 	}
 
 	/**
@@ -503,7 +533,7 @@ export class LiveChatPanel {
 					case 'animation_duration': {
 						const value = /** @type {HTMLInputElement} */ (elem).valueAsNumber;
 						if (value > 0) {
-							const speed = le.getBoundingClientRect().width / value;
+							const speed = DOMMeasurer.rect(le).width / value;
 							if (speed) /** @type {HTMLInputElement} */ (ctrls.px_per_sec).valueAsNumber = Math.round(speed);
 						}
 						break;
