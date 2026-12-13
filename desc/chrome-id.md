@@ -41,7 +41,6 @@ REFERENSI TANGKAPAN LAYAR
 - [【#神楽めあ新衣装】初めての新衣装お披露目配信(⋈◍＞◡＜◍)。✧♡ - YouTube](https://www.youtube.com/watch?v=NWbzQ2iHgnw)
 
 
-Penyangkalan
-----------  
-Proyek ini dikembangkan dan disebarluaskan bukan sebagai kegiatan usaha, dan tidak melanggar hak paten DWANGO Co., Ltd. di Jepang.  
-Pengembang tidak bertanggung jawab atas segala kerugian yang timbul akibat ekstensi ini.
+LISENSI
+------------------
+Ekstensi ini disediakan di bawah Mozilla Public License 2.0: <https://www.mozilla.org/en-US/MPL/2.0/>

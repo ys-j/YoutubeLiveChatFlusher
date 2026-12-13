@@ -41,7 +41,6 @@ YouTube 라이브에 niconico(니코니코 동화)나 bilibili과 같은 탄막 
 - [【#神楽めあ新衣装】初めての新衣装お披露目配信(⋈◍＞◡＜◍)。✧♡ - YouTube](https://www.youtube.com/watch?v=NWbzQ2iHgnw)
 
 
-면책 사항
-----------  
-본 프로젝트는 영리 목적으로 개발・배포되는 것이 아니며, 일본 내에서 주식회사 DWANGO의 특허권을 침해하지 않습니다.
-본 확장 기능으로 인해 발생하는 어떠한 손해에 대해서도 개발자는 책임을 지지 않습니다.
+라이선스
+------------------
+이 확장 프로그램은 Mozilla Public License 2.0에 따라 제공됩니다: <https://www.mozilla.org/en-US/MPL/2.0/>

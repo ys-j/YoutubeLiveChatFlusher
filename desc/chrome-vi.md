@@ -41,7 +41,6 @@ NGUỒN ẢNH MÀN HÌNH (TRÍCH DẪN)
 - [【#神楽めあ新衣装】初めての新衣装お披露目配信(⋈◍＞◡＜◍)。✧♡ - YouTube](https://www.youtube.com/watch?v=NWbzQ2iHgnw)
 
 
-TUYÊN BỐ MIỄN TRỪ TRÁCH NHIỆM
-----------  
-Dự án này được phát triển và phân phối không vì mục đích thương mại, và không xâm phạm quyền sáng chế của Công ty DWANGO tại Nhật Bản.
-Nhà phát triển không chịu trách nhiệm về bất kỳ thiệt hại nào do tiện ích mở rộng này gây ra.
+GIẤY PHÉP
+------------------
+Tiện ích mở rộng này được cung cấp theo Mozilla Public License 2.0: <https://www.mozilla.org/en-US/MPL/2.0/>
