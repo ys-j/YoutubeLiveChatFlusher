@@ -8,7 +8,7 @@
  */
 
 /**
- * @template {keyof any} K
+ * @template {string | number | symbol} K
  * @template V
  */
 export class LRUCache {

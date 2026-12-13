@@ -185,12 +185,12 @@ div.body:empty {
 }
 :host([style*="--yt-lcf-membership-display-photo: none; --yt-lcf-membership-display-name: none; --yt-lcf-membership-display-message: none"]) .membership .header,
 :host([style*="--yt-lcf-milestone-display-photo: none; --yt-lcf-milestone-display-name: none; --yt-lcf-milestone-display-months: none"]) .milestone .header,
-:host([style*="--yt-lcf-paid-message-display-photo: none; --yt-lcf-paid-message-display-name: none; --yt-lcf-paid-message-display-amount: none"]) .superchat .header,
-:host([style*="--yt-lcf-paid-sticker-display-photo: none; --yt-lcf-paid-sticker-display-name: none; --yt-lcf-paid-sticker-display-amount: none"]) .supersticker .header { display: none }
+:host([style*="--yt-lcf-paid-message-display-photo: none; --yt-lcf-paid-message-display-name: none; --yt-lcf-paid-message-display-amount: none"]) .paid_message .header,
+:host([style*="--yt-lcf-paid-sticker-display-photo: none; --yt-lcf-paid-sticker-display-name: none; --yt-lcf-paid-sticker-display-amount: none"]) .paid_sticker .header { display: none }
 :host([style*="--yt-lcf-membership-display-photo: none; --yt-lcf-membership-display-name: none; --yt-lcf-membership-display-message: none"]) .membership .body,
 :host([style*="--yt-lcf-milestone-display-photo: none; --yt-lcf-milestone-display-name: none; --yt-lcf-milestone-display-months: none"]) .milestone .body,
-:host([style*="--yt-lcf-paid-message-display-photo: none; --yt-lcf-paid-message-display-name: none; --yt-lcf-paid-message-display-amount: none"]) .superchat .body,
-:host([style*="--yt-lcf-paid-sticker-display-photo: none; --yt-lcf-paid-sticker-display-name: none; --yt-lcf-paid-sticker-display-amount: none"]) .supersticker .body { padding-top: 2px }
+:host([style*="--yt-lcf-paid-message-display-photo: none; --yt-lcf-paid-message-display-name: none; --yt-lcf-paid-message-display-amount: none"]) .paid_message .body,
+:host([style*="--yt-lcf-paid-sticker-display-photo: none; --yt-lcf-paid-sticker-display-name: none; --yt-lcf-paid-sticker-display-amount: none"]) .paid_sticker .body { padding-top: 2px }
 
 .membership {
 	color: var(--yt-lcf-membership-color);
@@ -216,7 +216,7 @@ div.body:empty {
 	.body { display: var(--yt-lcf-milestone-display-message) }
 }
 
-.superchat {
+.paid_message {
 	color: var(--yt-lcf-paid-message-color);
 	:host > & {
 		text-shadow: var(--yt-lcf-paid-message-stroke-color, var(--yt-lcf-stroke-color)) 0 0 var(--yt-lcf-stroke-blur);
@@ -228,7 +228,7 @@ div.body:empty {
 	.body { display: var(--yt-lcf-paid-message-display-message) }
 }
 
-.supersticker {
+.paid_sticker {
 	color: var(--yt-lcf-paid-sticker-color);
 	.photo { display: var(--yt-lcf-paid-sticker-display-photo) }
 	.name { display: var(--yt-lcf-paid-sticker-display-name) }

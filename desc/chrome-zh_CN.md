@@ -41,7 +41,6 @@
 - [【#神楽めあ新衣装】初めての新衣装お披露目配信(⋈◍＞◡＜◍)。✧♡ - YouTube](https://www.youtube.com/watch?v=NWbzQ2iHgnw)
 
 
-免责声明
-----------  
-本项目并非以营业目的进行开发与分发，不侵犯dwango株式会社（ドワンゴ）在日本国内的专利权。
-对于本扩展程序所导致的一切损害，开发者不承担任何责任。
+许可证
+------------------
+本扩展程序依据 Mozilla Public License 2.0 提供: <https://www.mozilla.org/en-US/MPL/2.0/>

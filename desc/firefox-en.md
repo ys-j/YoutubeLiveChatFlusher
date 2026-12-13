@@ -42,7 +42,6 @@ Detailed Documentation: [GitHub wiki](https://github.com/ys-j/YoutubeLiveChatFlu
 - [【#神楽めあ新衣装】初めての新衣装お披露目配信(⋈◍＞◡＜◍)。✧♡ - YouTube](https://www.youtube.com/watch?v=NWbzQ2iHgnw)
 
 
-**Disclaimer**
+**License**
 
-This project is developed and published as a non-commercial hobbyist project, not as a business or for-profit operation. It does not infringe upon any patent rights of DWANGO Co., Ltd. (Japan).  
-Use at your own risk.
+This add-on is provided under the Mozilla Public License 2.0: <https://www.mozilla.org/en-US/MPL/2.0/>

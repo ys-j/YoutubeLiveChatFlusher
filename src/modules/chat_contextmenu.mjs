@@ -1,3 +1,4 @@
+import { DOMMeasurer } from './dom_measurer.mjs';
 import { loadTemplateDocument } from './dom_utils.mjs';
 
 const menuFns = {
@@ -15,7 +16,7 @@ const menuFns = {
 		target.style.cursor = 'move';
 		target.addEventListener('mousedown', e => {
 			const [_, y] = (target.style.translate || '0 0').split(' ').map(v => Number.parseInt(v, 10));
-			const computedStyle = getComputedStyle(target);
+			const computedStyle = DOMMeasurer.style(target);
 			const speed = Number.parseInt(target.style.getPropertyValue('--yt-lcf-translate-x'), 10) / Number.parseFloat(computedStyle.animationDuration);
 			const x = speed * Number.parseFloat(computedStyle.animationDelay);
 			const startX = e.x + x, startY = e.y - y;
@@ -92,7 +93,7 @@ export class LiveChatContextMenu {
 		this.element.style.opacity = '1';
 		let width = 0, height = 0;
 		for (const c of this.element.children) {
-			const rect = c.getBoundingClientRect();
+			const rect = DOMMeasurer.rect(c);
 			if (width < rect.width) width = rect.width;
 			height += rect.height;
 		}

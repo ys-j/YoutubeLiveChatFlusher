@@ -1,6 +1,7 @@
 import { logger } from './logging.mjs';
 import { store as s, DEFAULT_LINE_HEIGHT } from './store.mjs';
 import { isAdShowing } from './dom_utils.mjs';
+import { DOMMeasurer } from './dom_measurer.mjs';
 /** @import { LiveChatController } from './chat_controller.mjs' */
 
 export class LiveChatLayer {
@@ -31,7 +32,7 @@ export class LiveChatLayer {
 	/**
 	 * Creates new layer.
 	 * @param {LiveChatController} controller controller
-	 * @param {HTMLDivElement | undefined} div container element
+	 * @param {HTMLDivElement} [div] container element
 	 */
 	constructor(controller, div = undefined) {
 		this.#controller = controller;
@@ -41,10 +42,11 @@ export class LiveChatLayer {
 		this.element.setAttribute('role', 'marquee');
 		this.element.setAttribute('aria-live', 'off');
 		this.element.tabIndex = -1;
+
 		const resizeObserver = new ResizeObserver(() => {
 			this.clear();
-			const inputElem = /** @type {HTMLInputElement | undefined} */ (this.#controller.panel.form?.elements.namedItem('animation_duration'));
-			this.resetAnimationDuration(inputElem);
+			const inputEl = /** @type {HTMLInputElement | undefined} */ (this.#controller.panel.form?.elements.namedItem('animation_duration'));
+			this.resetAnimationDuration(inputEl);
 			this.resetFontSize();
 
 			const video = this.element.parentElement?.querySelector('video');
@@ -58,6 +60,7 @@ export class LiveChatLayer {
 			}
 		});
 		resizeObserver.observe(this.element);
+
 		this.root = this.element.attachShadow({ mode: 'closed' });
 		const link = document.createElement('link');
 		link.rel = 'stylesheet';
@@ -141,7 +144,7 @@ export class LiveChatLayer {
 	 */
 	resetAnimationDuration(inputElem, pxPerSec = s.others.px_per_sec) {
 		if (pxPerSec > 0) {
-			const durationBySpeed = (this.element.getBoundingClientRect().width / pxPerSec) || 8;
+			const durationBySpeed = (DOMMeasurer.rect(this.element).width / pxPerSec) || 8;
 			s.data.styles.animation_duration = durationBySpeed.toFixed(1) + 's';
 			if (inputElem) inputElem.value = durationBySpeed.toFixed(1);
 		} else {
@@ -155,7 +158,7 @@ export class LiveChatLayer {
 	 * @param {number} numOfLines number of lines
 	 */
 	resetFontSize(numOfLines = s.others.number_of_lines) {
-		const rect = this.element.getBoundingClientRect();
+		const rect = DOMMeasurer.rect(this.element);
 		if (!rect.height) return;
 		const lhf = Number.parseFloat(s.styles.line_height) || DEFAULT_LINE_HEIGHT;
 		if (numOfLines > 0) {

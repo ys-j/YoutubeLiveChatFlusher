@@ -1,17 +1,27 @@
 import { store as s, DEFAULT_LINE_HEIGHT } from './store.mjs';
+import { DOMMeasurer } from './dom_measurer.mjs';
 
 // Allow for DOMRect rounding at touching edges, in viewport CSS pixels.
 const RECT_TOLERANCE = .01;
 
 export class LiveChatLayoutCache {
+	/** @type {DOMMeasurer} */ #measurer;
+
 	/**
 	 * @param {ShadowRoot} root shadow root
 	 * @param {number} [numOfLanes] number of lanes
+	 * @param {DOMMeasurer} [measurer] source of the geometry the layout reads
 	 */
-	constructor(root, numOfLanes = 20) {
+	constructor(root, numOfLanes = 20, measurer) {
 		this.dom = root;
+		this.#measurer = measurer || DOMMeasurer;
 		/** @type {Map<HTMLElement, ChatLayoutInfo>[]} */
 		this.maps = Array.from({ length: numOfLanes }, () => new Map());
+	}
+
+	/** Source of the geometry this cache's layouts were measured with. */
+	get measurer() {
+		return this.#measurer;
 	}
 
 	/**
@@ -110,22 +120,26 @@ function getBorderBoxSize(style) {
  * @return renderer/element id
  */
 export function layoutChatItem(el, cache, mode = 'dense') {
+	const m = cache.measurer;
 	cache.dom.appendChild(el);
 	const host = cache.dom.host;
-	const hw = host.clientWidth, hh = host.clientHeight;
-	if (el.clientWidth >= hw * (Number.parseInt(s.styles.max_width, 10) / 100 || 1)) {
+	const hostBox = m.box(host);
+	const hw = hostBox.width, hh = hostBox.height;
+	if (m.box(el).width >= hw * (Number.parseInt(s.styles.max_width, 10) / 100 || 1)) {
 		el.classList.add('wrap');
 	}
 
-	const cw = el.clientWidth, ch = el.clientHeight;
+	// Read again because the `wrap` class changes the box the layout plans with.
+	const elBox = m.box(el);
+	const cw = elBox.width, ch = elBox.height;
 	el.style.setProperty('--yt-lcf-translate-x', `-${hw + cw}px`);
 	const dir = s.others.direction & 1 ? 'bottom' : 'top';
 	const reversed = (s.others.direction & 2) > 0;
 	const lhf = Number.parseFloat(s.styles.line_height) || DEFAULT_LINE_HEIGHT;
-	const parentRect = host.getBoundingClientRect();
+	const parentRect = m.rect(host);
 	// `clientWidth`/`clientHeight` are rounded integers and exclude borders.
 	// Comparing them with DOMRect sizes would mistake fractional pixels for a transform.
-	const hostSize = getBorderBoxSize(getComputedStyle(host));
+	const hostSize = getBorderBoxSize(m.style(host));
 	const scaleX = hostSize.width > 0 ? parentRect.width / hostSize.width : 1;
 	const scaleY = hostSize.height > 0 ? parentRect.height / hostSize.height : 1;
 
@@ -138,15 +152,15 @@ export function layoutChatItem(el, cache, mode = 'dense') {
 	);
 	el.style[dir] = '0em';
 	el.setAttribute('data-line', '0');
-	let layout = new ChatLayoutInfo(el, 0, scaleX, scaleY);
+	let layout = new ChatLayoutInfo(el, 0, scaleX, scaleY, m);
 	const step = lhf * layout.fontSize * scaleY;
 
 	/** @type {(currentLine: number, offset?: number) => void} */
 	const updateCandidate = measured ? (currentLine, offset = 0) => {
 		el.style[dir] = `${(currentLine + offset) * lhf}em`;
 		el.setAttribute('data-line', `${currentLine}`);
-		el.style.setProperty('--yt-lcf-translate-x', `-${hw + el.clientWidth}px`);
-		layout = new ChatLayoutInfo(el, currentLine + offset, scaleX, scaleY);
+		el.style.setProperty('--yt-lcf-translate-x', `-${hw + m.box(el).width}px`);
+		layout = new ChatLayoutInfo(el, currentLine + offset, scaleX, scaleY, m);
 	} : (currentLine, offset = 0) => {
 		layout.moveTo(currentLine + offset, step * (dir === 'bottom' ? -1 : 1));
 	};
@@ -198,7 +212,7 @@ export function layoutChatItem(el, cache, mode = 'dense') {
 	return finish(line, dy);
 }
 
-class ChatLayoutInfo {
+export class ChatLayoutInfo {
 	/** @type {DOMRect} */ #rect;
 	/** @type {number} */ #originTop;
 	/** @type {number} */ #line;
@@ -209,13 +223,14 @@ class ChatLayoutInfo {
 	 * @param {number} line
 	 * @param {number} scaleX
 	 * @param {number} scaleY
+	 * @param {DOMMeasurer} [measurer]
 	 */
-	constructor(elem, line, scaleX, scaleY) {
-		this.#rect = elem.getBoundingClientRect();
+	constructor(elem, line, scaleX, scaleY, measurer = DOMMeasurer) {
+		this.#rect = measurer.rect(elem);
 		// Keep mutable coordinates for candidate top/bottom updates without remeasuring the DOM.
 		this.#originTop = this.#rect.top;
 		this.#line = line;
-		const computedStyle = getComputedStyle(elem);
+		const computedStyle = measurer.style(elem);
 		this.fontSize = Number.parseFloat(computedStyle.fontSize);
 		const lh = Number.parseFloat(computedStyle.lineHeight) || this.fontSize * (Number.parseFloat(s.styles.line_height) || DEFAULT_LINE_HEIGHT);
 		this.#lineHeight = lh * scaleY;
@@ -227,23 +242,35 @@ class ChatLayoutInfo {
 		this.createdOn = Date.now();
 	}
 
-	/** @param {number} line @param {number} step */
+	/**
+	 * @param {number} line
+	 * @param {number} step
+	 */
 	moveTo(line, step) {
 		this.#line = line;
 		this.#rect.y = this.#originTop + line * step;
 	}
 
-	get lineStart() { return Math.floor(this.#line); }
+	get lineStart() {
+		return Math.floor(this.#line);
+	}
 	get lineEnd() {
 		const end = Math.ceil(this.#line + (this.height - RECT_TOLERANCE) / this.#lineHeight);
 		// A positive-height item must occupy at least one lane, even if tiny.
 		return this.height > 0 ? Math.max(this.lineStart + 1, end) : this.lineStart;
 	}
-	get width() { return this.#rect.width; }
-	get height() { return this.#rect.height; }
-	get top() { return this.#rect.top; }
-	get bottom() { return this.#rect.bottom; }
-
+	get width() {
+		return this.#rect.width;
+	}
+	get height() {
+		return this.#rect.height;
+	}
+	get top() {
+		return this.#rect.top;
+	}
+	get bottom() {
+		return this.#rect.bottom;
+	}
 	getLeft(factor = 1) {
 		return this.#rect.left - this.speed * (Date.now() - this.createdOn) * factor;
 	}

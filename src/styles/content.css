@@ -458,7 +458,7 @@
 	font-size: 2em;
 	color: var(--paper-menu-color, var(--yt-spec-text-primary));
 
-	#player:has(&) .yt-simple-endpoint {
+	[id|="player"]:has(&) .ytd-thumbnail {
 		cursor: auto;
 	}
 }

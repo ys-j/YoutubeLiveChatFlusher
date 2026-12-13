@@ -1,32 +1,33 @@
-import './_globals.js';
+import './_globals.ts';
 
 import { assert, assertEquals, assertThrows } from '@std/assert';
-import { getText, toPascalCase, getColorRGB, formatMilliseconds, getValueByJSONPointer, matchHotkey } from '../src/modules/utils.mjs';
+import { clamp, getText, toPascalCase, getColorRGB, formatMilliseconds, getValueByJSONPointer, matchHotkey } from '../src/modules/utils.mjs';
+import type { Runs } from '../types/ytlivechatrenderer.d.ts';
 
 Deno.test('getText joins runs of text and emoji shortcuts', () => {
-	const msg = {
+	const msg: Runs = {
 		runs: [
 			{ text: 'Hello' },
 			{ emoji: { shortcuts: ['\u{1F44D}', 'like'] } },
 			{ text: ' world' },
 		],
 	};
-	assertEquals(getText(/** @type {any} */ (msg)), 'Hello\u{1F44D} world');
+	assertEquals(getText(msg), 'Hello\u{1F44D} world');
 });
 
 Deno.test('getText falls back to emojiId when no shortcuts exist', () => {
-	const msg = { runs: [{ emoji: { emojiId: 'EMOJI_9' } }] };
-	assertEquals(getText(/** @type {any} */ (msg)), 'EMOJI_9');
+	const msg: Runs = { runs: [{ emoji: { emojiId: 'EMOJI_9' } }] };
+	assertEquals(getText(msg), 'EMOJI_9');
 });
 
 Deno.test('getText reads simpleText and rich content', () => {
-	assertEquals(getText(/** @type {any} */ ({ simpleText: 'plain' })), 'plain');
-	assertEquals(getText(/** @type {any} */ ({ content: 'rich text' })), 'rich text');
+	assertEquals(getText({ simpleText: 'plain' }), 'plain');
+	assertEquals(getText({ content: 'rich text' }), 'rich text');
 });
 
 Deno.test('getText handles empty / missing input', () => {
 	assertEquals(getText(undefined), '');
-	assertEquals(getText(/** @type {any} */ (null)), '');
+	assertEquals(getText(null), '');
 	assertEquals(getText({ runs: [] }), '');
 });
 
@@ -85,12 +86,10 @@ Deno.test('getValueByJSONPointer throws for a pointer not starting with "/"', ()
 	assert(err.message.match(/must start with "\/"/i));
 });
 
-/**
- * @param {string} key
- * @param {{ shiftKey?: boolean, altKey?: boolean }} [mod]
- * @returns {any}
- */
-const keyEvent = (key, { shiftKey = false, altKey = false } = {}) => ({ key, shiftKey, altKey });
+const keyEvent = (
+	key: string,
+	{ shiftKey = false, altKey = false } = {},
+) => ({ key, shiftKey, altKey });
 
 Deno.test('matchHotkey requires an exact case match when insensitive is off', () => {
 	const hotkey = { key: 'a', alt: false, insensitive: false };
@@ -141,4 +140,21 @@ Deno.test('matchHotkey never matches an unset key', () => {
 	assert(!matchHotkey(keyEvent(''), { key: '', alt: false, insensitive: false }));
 	assert(!matchHotkey(keyEvent('a'), { key: '', alt: false, insensitive: false }));
 	assert(!matchHotkey(keyEvent(''), { key: '', alt: false, insensitive: true }));
+});
+
+Deno.test('clamp keeps every key of a coordinate inside the given range', () => {
+	const lower = { x: 10, y: 20 };
+	const upper = { x: 100, y: 200 };
+	assertEquals(clamp(lower, { x: 50, y: 100 }, upper), { x: 50, y: 100 });
+	assertEquals(clamp(lower, { x: 0, y: 0 }, upper), { x: 10, y: 20 });
+	assertEquals(clamp(lower, { x: 500, y: 500 }, upper), { x: 100, y: 200 });
+	// Each key is clamped on its own, so one axis may sit on either bound.
+	assertEquals(clamp(lower, { x: 0, y: 500 }, upper), { x: 10, y: 200 });
+});
+
+Deno.test('clamp keeps the lower bound when the range is inverted', () => {
+	// An element wider than its container yields an upper bound below the lower one,
+	// which happens while a drag is clamped against a shrinking layer.
+	assertEquals(clamp({ x: 10 }, { x: 500 }, { x: -30 }), { x: 10 });
+	assertEquals(clamp({ x: 0 }, { x: -1 }, { x: -10 }), { x: 0 });
 });

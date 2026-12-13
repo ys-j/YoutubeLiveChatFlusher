@@ -276,7 +276,7 @@ declare namespace LiveChat {
 	}
 	type RichTextContent = {
 		content: string
-		styleRuns: { startIndex: number, length: number }[]
+		styleRuns?: { startIndex: number, length: number }[]
 	}
 }
 
