@@ -38,8 +38,32 @@ export default function (loggingPath, nonce) {
 			if (document.visibilityState === 'visible') {
 				dispatch();
 			} else {
-				logger.debug('Initialization begins after the visibility state becomes "visible".');
-				self.addEventListener('visibilitychange', dispatch, { once: true, passive: true });
+				logger.debug(
+					'Initialization begins after the visibility state becomes "visible".'
+				);
+
+				let started = false;
+
+				const startWhenVisible = () => {
+					if (started || document.visibilityState !== 'visible') {
+						return;
+					}
+
+					started = true;
+					clearInterval(visibilityTimer);
+					self.removeEventListener('visibilitychange', startWhenVisible);
+					dispatch();
+				};
+
+				const visibilityTimer = setInterval(startWhenVisible, 1000);
+
+				self.addEventListener(
+					'visibilitychange',
+					startWhenVisible,
+					{ passive: true }
+				);
+
+				startWhenVisible();
 			}
 		} else if (attempts++ < MAX_ATTEMPTS) {
 			logger.debug(`Waiting for the page to load; retrying ${attempts} of ${MAX_ATTEMPTS}`);
