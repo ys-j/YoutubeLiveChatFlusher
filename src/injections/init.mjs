@@ -51,13 +51,13 @@ export default function (loggingPath, nonce) {
 
 					started = true;
 					clearInterval(visibilityTimer);
-					self.removeEventListener('visibilitychange', startWhenVisible);
+					document.removeEventListener('visibilitychange', startWhenVisible);
 					dispatch();
 				};
 
 				const visibilityTimer = setInterval(startWhenVisible, 1000);
 
-				self.addEventListener(
+				document.addEventListener(
 					'visibilitychange',
 					startWhenVisible,
 					{ passive: true }
